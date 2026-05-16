@@ -6,7 +6,7 @@ from datetime import datetime
 # Page Configuration
 st.set_page_config(page_title="EMA Squeeze & Breakout - Nifty F&O", layout="wide")
 
-# 📋 അപ്ഡേറ്റ് ചെയ്ത പുതിയ NIFTY F&O റോ സ്റ്റോക്ക് ലിസ്റ്റ്
+# 📋 NIFTY F&O റോ സ്റ്റോക്ക് ലിസ്റ്റ്
 raw_input = """
 360ONE, ABB, ABCAPITAL, ADANIENSOL, ADANIENT, ADANIGREEN, ADANIPORTS, ADANIPOWER, ALKEM, AMBER, 
 AMBUJACEM, ANGELONE, APOLLOHOSP, ASHOKLEY, ASIANPAINT, ASTRAL, ATGL, AUBANK, AUROPHARMA, AXISBANK, 
@@ -35,8 +35,6 @@ VEDL, VOLTAS, WIPRO, YESBANK, ZOMATO, ZYDUSLIFE
 def clean_symbols(text):
     symbols = text.replace('\n', ',').split(',')
     cleaned = sorted(list(set([s.strip() for s in symbols if s.strip()])))
-    # yfinance കോഡ് എറർ ആക്കാവുന്ന സ്പെഷ്യൽ ടിക്കറുകൾ മാത്രം മാറ്റുന്നു
-    # L&T എന്നത് LT.NS എന്നും INDGO എന്നത് INDIGO.NS എന്നുമാണ് യഹൂ ഫിനാൻസിൽ ഉള്ളത്
     fixed_list = []
     for s in cleaned:
         if s == "L&T":
@@ -69,10 +67,12 @@ def analyze_ema_batch(df_all, symbol):
         close = float(close_series.iloc[-1])
         name = symbol.replace(".NS", "")
         
+        # TradingView ചാറ്റ് ലിങ്ക് നിർമ്മിക്കുന്നു (NSE:RELIANCE ഫോർമാറ്റിൽ)
+        tv_link = f"https://in.tradingview.com/chart/?symbol=NSE:{name}"
+        
         max_ema = max(e8, e13, e21, e55)
         min_ema = min(e8, e13, e21, e55)
         
-        # Squeeze & Near Breakout കണ്ടീഷനുകൾ
         is_squeezed = (max_ema - min_ema) / close < 0.002
         near_ema = (close > max_ema) and ((close - max_ema) / close < 0.001)
         
@@ -82,7 +82,8 @@ def analyze_ema_batch(df_all, symbol):
                 "Stock": name,
                 "Price": round(close, 2),
                 "EMA 55": round(e55, 2),
-                "Status": status
+                "Status": status,
+                "Chart": tv_link  # ലിങ്ക് ഇവിടെ ചേർക്കുന്നു
             }
     except:
         return None
@@ -100,7 +101,6 @@ if st.button('🔍 ഇൻട്രാഡേ F&O സ്കാനിംഗ് ത�
         
         status_text.text("⚡ Downloading 5-Min F&O Data in Ultra-Speed Batch...")
         
-        # മുഴുവൻ F&O ഡാറ്റയും ഒരൊറ്റ റിക്വസ്റ്റിൽ ഡൗൺലോഡ് ചെയ്യുന്നു
         all_data = yf.download(stocks, period="3d", interval="5m", group_by="ticker", progress=False)
         
         total_stocks = len(stocks)
@@ -119,7 +119,21 @@ if st.button('🔍 ഇൻട്രാഡേ F&O സ്കാനിംഗ് ത�
         if results:
             final_df = pd.DataFrame(results)
             st.subheader(f"🎯 ബ്രേക്ക്ഔട്ട് സാധ്യതയുള്ള എഫ്&ഓ സ്റ്റോക്കുകൾ ({len(final_df)})")
-            st.dataframe(final_df, use_container_width=True, hide_index=True)
+            
+            # 💡 Streamlit ടേബിളിൽ ലിങ്ക് ക്ലിക്ക് ചെയ്യാവുന്ന രീതിയിലാക്കാൻ (Link Column Configuration)
+            st.data_editor(
+                final_df,
+                column_config={
+                    "Chart": st.column_config.LinkColumn(
+                        "TradingView 🔗",
+                        help="ക്ലിക്ക് ചെയ്താൽ ലൈവ് ചാറ്റ് കാണാം",
+                        display_text="Click here"
+                    )
+                },
+                use_container_width=True,
+                hide_index=True,
+                disabled=True # ടേബിൾ എഡിറ്റ് ചെയ്യാതിരിക്കാൻ
+            )
         else:
             st.info("നിലവിൽ ബ്രേക്ക്ഔട്ട് സോണിൽ F&O സ്റ്റോക്കുകൾ ഒന്നും തന്നെയില്ല.")
             
